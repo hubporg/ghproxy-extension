@@ -3,6 +3,9 @@ const GHX_ICON = (name) => `<span class="ghx-icon">${(window.__GHX_ICONS__ && wi
 document.addEventListener('DOMContentLoaded', async () => {
   if (window.__GHX_ICONS__) window.__GHX_ICONS__.hydrate();
 
+  // 公告是增强功能：不 await，失败静默降级，不影响 popup 其他功能
+  if (window.__GHXAnnouncement) window.__GHXAnnouncement.init({ host: 'announcement-host' });
+
   const nodeSelect = document.getElementById('node-select');
   const latencyBadge = document.getElementById('latency-badge');
   const nodeUrlEl = document.getElementById('node-url');
@@ -443,3 +446,4 @@ async function loadAlwaysAccelerateSetting() {
     alwaysAccelerateCheckbox.checked = false;
   }
 }
+

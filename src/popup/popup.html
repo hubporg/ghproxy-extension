@@ -255,6 +255,9 @@
         transform: rotate(360deg);
       }
     }
+    #announcement-host {
+      padding: 14px 16px 0;
+    }
   </style>
 </head>
 
@@ -265,6 +268,9 @@
     </div>
     <div class="subtitle">智能 GitHub 下载加速器 · 加速链接模式</div>
   </div>
+
+  <!-- 公告挂载点：由 ../shared/announcement.js 填充，无有效公告时保持隐藏 -->
+  <div id="announcement-host"></div>
 
   <div class="content">
     <div class="section">
@@ -359,6 +365,7 @@
 
   <script src="../lib/browser-polyfill.js"></script>
   <script src="../lib/icons.js"></script>
+  <script src="../shared/announcement.js"></script>
   <script src="popup.js"></script>
 </body>
 
