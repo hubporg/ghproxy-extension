@@ -444,6 +444,7 @@
         browser.storage.local.set({
           gh_accelerator_always_accelerate: true
         });
+        browser.storage.local.remove('gh_accelerator_silent_mode');
 
         console.log('[Intercept] 用户勾选始终加速，跳转到:', acceleratedUrl);
         browser.runtime.sendMessage({ type: 'LOG_USAGE', entry: { type: 'accelerate', url: originalUrl } }).catch(() => { });

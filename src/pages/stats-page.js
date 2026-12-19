@@ -13,6 +13,7 @@ const USAGE_KEY = 'gh_accelerator_usage_log';
 const TYPE_LABEL = {
   accelerate: '加速',
   always: '始终加速',
+  silent: '静默加速',
   copy: '复制链接',
   open: '打开链接',
   unknown: '其他'
@@ -21,6 +22,7 @@ const TYPE_LABEL = {
 const CHANGELOG = [
   {
     version: '1.1.2', date: '2026-12', items: [
+      '新增静默模式：不拦截原始下载链接，仅在下载链接旁显示「⚡ 加速」标识，点击标识才加速',
       '新增公告栏（popup / 下载拦截页 / 统计页共用），支持等级配色、详情链接与关闭记忆',
       '官网 hubp.org 可读取本地节点测速结果与使用计数（只读联动）',
       '新增油猴脚本版本（Tampermonkey / Violentmonkey）',

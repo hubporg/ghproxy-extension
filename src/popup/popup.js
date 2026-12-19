@@ -16,6 +16,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   const speedtestBtn = document.getElementById('speedtest-btn');
   const copyBtn = document.getElementById('copy-btn');
   const alwaysAccelerateCheckbox = document.getElementById('always-accelerate-checkbox');
+  const silentModeCheckbox = document.getElementById('silent-mode-checkbox');
   const refreshLocationBtn = document.getElementById('refresh-location-btn');
   const customNodeUrlInput = document.getElementById('custom-node-url');
   const addCustomNodeBtn = document.getElementById('add-custom-node-btn');
@@ -46,12 +47,30 @@ document.addEventListener('DOMContentLoaded', async () => {
       await browser.storage.local.set({
         gh_accelerator_always_accelerate: true
       });
+      await browser.storage.local.remove('gh_accelerator_silent_mode');
+      if (silentModeCheckbox) silentModeCheckbox.checked = false;
       console.log('[Popup] 已启用始终加速');
     } else {
       await browser.storage.local.remove('gh_accelerator_always_accelerate');
       console.log('[Popup] 已禁用始终加速');
     }
   });
+
+  if (silentModeCheckbox) {
+    silentModeCheckbox.addEventListener('change', async (e) => {
+      if (e.target.checked) {
+        await browser.storage.local.set({
+          gh_accelerator_silent_mode: true
+        });
+        await browser.storage.local.remove('gh_accelerator_always_accelerate');
+        alwaysAccelerateCheckbox.checked = false;
+        console.log('[Popup] 已启用静默模式');
+      } else {
+        await browser.storage.local.remove('gh_accelerator_silent_mode');
+        console.log('[Popup] 已禁用静默模式');
+      }
+    });
+  }
 
   speedtestBtn.addEventListener('click', async () => {
     speedtestBtn.disabled = true;
@@ -432,18 +451,17 @@ async function loadLocationInfo() {
 
 async function loadAlwaysAccelerateSetting() {
   const alwaysAccelerateCheckbox = document.getElementById('always-accelerate-checkbox');
+  const silentModeCheckbox = document.getElementById('silent-mode-checkbox');
 
   try {
-    const result = await browser.storage.local.get(['gh_accelerator_always_accelerate']);
+    const result = await browser.storage.local.get(['gh_accelerator_always_accelerate', 'gh_accelerator_silent_mode']);
 
-    if (result.gh_accelerator_always_accelerate) {
-      alwaysAccelerateCheckbox.checked = true;
-    } else {
-      alwaysAccelerateCheckbox.checked = false;
-    }
+    alwaysAccelerateCheckbox.checked = !!result.gh_accelerator_always_accelerate;
+    if (silentModeCheckbox) silentModeCheckbox.checked = !!result.gh_accelerator_silent_mode;
   } catch (error) {
     console.error('加载加速设置失败:', error);
     alwaysAccelerateCheckbox.checked = false;
+    if (silentModeCheckbox) silentModeCheckbox.checked = false;
   }
 }
 

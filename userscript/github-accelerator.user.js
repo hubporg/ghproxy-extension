@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         GitHub Accelerator
 // @namespace    https://www.hubp.org/projects/extension
-// @version      0.4.0
+// @version      0.4.1
 // @description  智能 GitHub 下载加速：与扩展同源的节点测速、页面级拦截与官网联动
 // @author       hubp.org
 // @homepageURL  https://github.com/hubporg/ghproxy-extension
@@ -54,8 +54,9 @@
   'use strict';
 
   var NS = 'ghx9f3a';
-  var VERSION = '0.4.0';
+  var VERSION = '0.4.1';
   var CHANGELOG = [
+    { version: '0.4.1', items: ['新增静默模式：不拦截原始下载链接，仅在下载链接旁显示「⚡ 加速」标识，点击标识才加速'] },
     { version: '0.4.0', items: ['重新设计面板与拦截层布局', '测速并发提升到 32，节点列表实时增量更新', '面板内嵌本机 / 全网统计、更新日志与隐私说明'] },
     { version: '0.3.1', items: ['匿名统计上报（source=userscript）', '节点测速增加 SHA-256 校验', '首次运行隐私确认'] },
     { version: '0.3.0', items: ['注入式拦截层与浮标面板', '官网桥接、自定义节点、公告'] },
@@ -82,6 +83,7 @@
     cache: NS + '_node_cache',
     selected: NS + '_selected_node',
     always: NS + '_always_accelerate',
+    silent: NS + '_silent_mode',
     custom: NS + '_custom_nodes',
     jumps: NS + '_jump_count',
     installs: NS + '_install_count',
@@ -805,13 +807,33 @@
   }
 
   function setAlways(value) {
-    gmSet(KEYS.always, value === true);
+    var on = value === true;
+    gmSet(KEYS.always, on);
+    if (on) gmSet(KEYS.silent, false);
     var checkbox = document.querySelector('#' + NS + '-panel [data-' + NS + '-action="always"]');
-    if (checkbox) checkbox.checked = value === true;
+    if (checkbox) checkbox.checked = on;
+    var silentBox = document.querySelector('#' + NS + '-panel [data-' + NS + '-action="silent"]');
+    if (on && silentBox) silentBox.checked = false;
+    if (on) syncSilentMode();
   }
 
   function isAlways() {
     return gmGet(KEYS.always, false) === true;
+  }
+
+  function setSilent(value) {
+    var on = value === true;
+    gmSet(KEYS.silent, on);
+    if (on) gmSet(KEYS.always, false);
+    var silentBox = document.querySelector('#' + NS + '-panel [data-' + NS + '-action="silent"]');
+    if (silentBox) silentBox.checked = on;
+    var alwaysBox = document.querySelector('#' + NS + '-panel [data-' + NS + '-action="always"]');
+    if (on && alwaysBox) alwaysBox.checked = false;
+    syncSilentMode();
+  }
+
+  function isSilentMode() {
+    return isPrivacyAccepted() && gmGet(KEYS.silent, false) === true;
   }
 
   // ==================== 样式（全部限定在 ghx9f3a 命名空间内） ====================
@@ -938,6 +960,9 @@
     '.ghx9f3a-privacy-note{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:10px 12px;border-left:4px solid #c62828;background:#ffebee;border-radius:8px;font-size:12px;color:#7f1d1d}',
     '.ghx9f3a-privacy-note[hidden]{display:none}',
     '.ghx9f3a-link-btn{border:none;background:transparent;color:#0d4bb5;font-size:12px;font-weight:600;cursor:pointer;text-decoration:underline;padding:0}',
+    '.ghx9f3a-silent-badge{display:inline-flex;align-items:center;gap:2px;margin:0 0 0 8px;padding:2px 9px;border:1px solid rgba(9,105,218,.45);border-radius:999px;background:#ddf4ff;color:#0969da;font:600 12px/18px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;cursor:pointer;vertical-align:middle;white-space:nowrap;text-transform:none;letter-spacing:normal;box-shadow:none;width:auto;height:auto;min-width:0;max-width:none;text-decoration:none;appearance:none;-webkit-appearance:none;line-height:18px}',
+    '.ghx9f3a-silent-badge:hover{background:#b6e3ff}',
+    '.ghx9f3a-silent-badge:disabled{opacity:.7;cursor:progress}',
     '@media (prefers-color-scheme: dark){.ghx9f3a-panel,.ghx9f3a-sheet{background:#1f2328;border-color:#30363d}.ghx9f3a-panel-head,.ghx9f3a-sheet-head,.ghx9f3a-sheet-foot,.ghx9f3a-panel-foot{border-color:#30363d}.ghx9f3a-brand-title,.ghx9f3a-sheet-title,.ghx9f3a-card-title,.ghx9f3a-info-item span{color:#e6edf3}.ghx9f3a-card,.ghx9f3a-link-card,.ghx9f3a-side-block,.ghx9f3a-switch{background:#161b22;border-color:#30363d}.ghx9f3a-select,.ghx9f3a-input,.ghx9f3a-btn.ghost,.ghx9f3a-copy,.ghx9f3a-custom-item{background:#0d1117;border-color:#30363d;color:#e6edf3}.ghx9f3a-url{color:#c9d1d9}.ghx9f3a-ann{background:#161b22;border-color:#30363d}.ghx9f3a-ann-title{color:#e6edf3}.ghx9f3a-ann-content{color:#c9d1d9}}',
     '@media (prefers-color-scheme: dark){.ghx9f3a-tabs{background:#1f2328;border-color:#30363d}.ghx9f3a-changelog-version{color:#e6edf3}.ghx9f3a-changelog-list{color:#c9d1d9}}',
     '@media (max-width:720px){.ghx9f3a-sheet-body{grid-template-columns:1fr}.ghx9f3a-sheet-side{border-left:none;padding-left:0;border-top:1px solid #f0f1f3;padding-top:18px}.ghx9f3a-actions{grid-template-columns:1fr 1fr}}'
@@ -1138,6 +1163,7 @@
       '        </div>',
       '      </div>',
       '      <label class="ghx9f3a-switch"><input type="checkbox" data-' + NS + '-action="always"> <span><strong>始终使用加速链接</strong><small>访问下载链接时自动跳转，不再询问</small></span></label>',
+      '      <label class="ghx9f3a-switch"><input type="checkbox" data-' + NS + '-action="silent"> <span><strong>静默模式</strong><small>不拦截原链接，仅在下载链接旁显示「⚡ 加速」标识，点击才加速（与始终加速互斥）</small></span></label>',
       '    </div>',
       '    <div id="' + NS + '-view-stats" hidden>',
       '      <div class="ghx9f3a-card">',
@@ -1349,6 +1375,8 @@
 
     var alwaysBox = qs('[data-' + NS + '-action="always"]');
     if (alwaysBox) alwaysBox.checked = isAlways();
+    var silentBox = qs('[data-' + NS + '-action="silent"]');
+    if (silentBox) silentBox.checked = gmGet(KEYS.silent, false) === true;
   }
 
   function renderOverlayNodes() {
@@ -1640,9 +1668,10 @@
     if (!target || typeof target.closest !== 'function') return;
     var el = target.closest('[data-' + NS + '-action]');
     if (!el) return;
-    // select 的 click 不能 preventDefault，否则下拉打不开；它走 change 分支
-    if (el.tagName !== 'SELECT') event.preventDefault();
     var action = el.getAttribute('data-' + NS + '-action');
+    // checkbox / select 走 change 分支，不能 preventDefault，否则无法勾选/展开
+    if (el.tagName === 'INPUT' || el.tagName === 'SELECT') return;
+    event.preventDefault();
 
     if (action === 'accept-privacy') {
       gmSet(KEYS.privacy, true);
@@ -1796,6 +1825,11 @@
       return;
     }
 
+    if (action === 'silent') {
+      setSilent(target.checked);
+      return;
+    }
+
     if (action === 'always-overlay') {
       var checked = target.checked;
       setAlways(checked);
@@ -1944,6 +1978,13 @@
       renderPanelNodes();
     });
 
+    GM_registerMenuCommand('🔇 切换静默模式', function () {
+      var next = !gmGet(KEYS.silent, false);
+      setSilent(next);
+      alert('静默模式：' + (next ? '已开启（下载链接旁显示「⚡ 加速」标识）' : '已关闭'));
+      renderPanelNodes();
+    });
+
     GM_registerMenuCommand('🗑️ 清除缓存并重新测速', function () {
       gmSet(KEYS.cache, null);
       refreshNodes(true);
@@ -1967,8 +2008,122 @@
     return !!(state.skip && state.skip.url === url && Date.now() < state.skip.until);
   }
 
+  // ==================== 静默模式：下载链接旁的「⚡ 加速」标识 ====================
+
+  var silentObserver = null;
+  var silentScanTimer = null;
+  var silentBadges = new Map();
+
+  function isSilentLink(anchor) {
+    try {
+      if (!anchor || !anchor.href) return false;
+      var url = new URL(anchor.href, window.location.href);
+      if (url.protocol !== 'http:' && url.protocol !== 'https:') return false;
+      return isGitHubHostname(url.hostname) && isDownloadUrl(url.href);
+    } catch (e) {
+      return false;
+    }
+  }
+
+  function silentAccelerate(href) {
+    if (!isPrivacyAccepted()) return false;
+    if (!state.best) {
+      openOverlay(href);
+      return true;
+    }
+    log('silent accelerate:', href);
+    logJump();
+    window.location.href = buildAccelerated(state.best.url, href);
+    return true;
+  }
+
+  function createSilentBadge(anchor) {
+    var badge = document.createElement('button');
+    badge.type = 'button';
+    badge.className = 'ghx9f3a-silent-badge';
+    badge.setAttribute('data-' + NS + '-silent-badge', '1');
+    badge.setAttribute('aria-label', '使用加速链接下载');
+    badge.title = '使用加速链接加速下载（静默模式）';
+    badge.textContent = '⚡ 加速';
+    badge.addEventListener('click', function (event) {
+      event.preventDefault();
+      event.stopPropagation();
+      if (typeof event.stopImmediatePropagation === 'function') event.stopImmediatePropagation();
+      if (badge.disabled) return;
+      var href = anchor.href;
+      if (!href) return;
+      badge.disabled = true;
+      badge.textContent = '加速中…';
+      var started = silentAccelerate(href);
+      if (!started) {
+        badge.disabled = false;
+        badge.textContent = '⚡ 加速';
+      }
+    });
+    return badge;
+  }
+
+  function scanSilentBadges() {
+    silentScanTimer = null;
+    if (!isSilentMode()) return;
+    silentBadges.forEach(function (badge, anchor) {
+      if (!anchor.isConnected || !isSilentLink(anchor)) {
+        if (badge && badge.parentNode) badge.parentNode.removeChild(badge);
+        silentBadges.delete(anchor);
+      } else if (!badge.isConnected) {
+        anchor.insertAdjacentElement('afterend', badge);
+      }
+    });
+    var anchors = document.querySelectorAll('a[href]');
+    for (var i = 0; i < anchors.length; i++) {
+      var anchor = anchors[i];
+      if (silentBadges.has(anchor)) continue;
+      if (!isSilentLink(anchor)) continue;
+      if (!anchor.parentNode) continue;
+      var badge = createSilentBadge(anchor);
+      anchor.insertAdjacentElement('afterend', badge);
+      silentBadges.set(anchor, badge);
+    }
+  }
+
+  function scheduleSilentScan() {
+    if (!isSilentMode() || silentScanTimer) return;
+    silentScanTimer = setTimeout(scanSilentBadges, 120);
+  }
+
+  function removeSilentBadges() {
+    if (silentScanTimer) {
+      clearTimeout(silentScanTimer);
+      silentScanTimer = null;
+    }
+    silentBadges.forEach(function (badge) {
+      if (badge && badge.parentNode) badge.parentNode.removeChild(badge);
+    });
+    silentBadges.clear();
+  }
+
+  function syncSilentMode() {
+    var on = isSilentMode();
+    if (on) {
+      if (!silentObserver) {
+        silentObserver = new MutationObserver(scheduleSilentScan);
+      }
+      silentObserver.observe(document.documentElement, {
+        childList: true,
+        subtree: true,
+        attributes: true,
+        attributeFilter: ['href']
+      });
+      scheduleSilentScan();
+    } else {
+      if (silentObserver) silentObserver.disconnect();
+      removeSilentBadges();
+    }
+  }
+
   function handleDownload(href) {
     if (!isPrivacyAccepted()) return false;
+    if (isSilentMode()) return false;
     if (isSkipped(href)) return false;
 
     if (isAlways() && state.best) {
@@ -1994,6 +2149,8 @@
     var href = anchor.href;
     if (!isDownloadUrl(href)) return;
     if (!isPrivacyAccepted() || isSkipped(href)) return;
+    // 静默模式：不拦截原始下载链接，交给浏览器原生处理
+    if (isSilentMode()) return;
 
     event.preventDefault();
     event.stopPropagation();
@@ -2041,7 +2198,7 @@
         var el = this;
         var href = (typeof el.href === 'string' && el.href) ||
           (el.getAttribute && el.getAttribute('href')) || '';
-        if (!href || !isPrivacyAccepted() || isSkipped(href) || !isDownloadUrl(href)) {
+        if (!href || !isPrivacyAccepted() || isSilentMode() || isSkipped(href) || !isDownloadUrl(href)) {
           return original.apply(this, arguments);
         }
         handleDownload(href);
@@ -2065,6 +2222,7 @@
       bridgePush();
     });
     loadAnnouncement();
+    syncSilentMode();
     flushStats();
     startStatsScheduler();
   }
@@ -2120,7 +2278,12 @@
     getExpectedHash: getExpectedHash,
     flushStats: flushStats,
     compareVersion: compareVersion,
-    checkUpdate: checkUpdate
+    checkUpdate: checkUpdate,
+    isSilentMode: isSilentMode,
+    setSilent: setSilent,
+    isAlways: isAlways,
+    setAlways: setAlways,
+    syncSilentMode: syncSilentMode
   });
 
   try {

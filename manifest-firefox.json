@@ -71,6 +71,17 @@
             ],
             "run_at": "document_idle",
             "all_frames": false
+        },
+        {
+            "matches": [
+                "*://github.com/*"
+            ],
+            "js": [
+                "src/shared/link-patterns.js",
+                "src/content/silent-mode.js"
+            ],
+            "run_at": "document_idle",
+            "all_frames": false
         }
     ],
     "browser_specific_settings": {

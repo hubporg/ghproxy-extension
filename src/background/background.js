@@ -654,7 +654,12 @@ async function routeDownload(tabId, url, refererUrl = '') {
   // 核心功能未启用（未同意隐私政策）→ 放行
   if (!coreFeaturesStarted) return 'replay';
 
-  const prefs = await browser.storage.local.get('gh_accelerator_always_accelerate');
+  const prefs = await browser.storage.local.get(['gh_accelerator_always_accelerate', 'gh_accelerator_silent_mode']);
+
+  // 静默模式：不拦截原始链接点击（不自动加速、不打开拦截页），只保留页面上的「⚡ 加速」标识
+  if (prefs.gh_accelerator_silent_mode) {
+    return 'replay';
+  }
 
   // 拦截页「直接访问」写入的跳过期内 → 放行
   const now = Date.now();
@@ -971,6 +976,45 @@ function setupWebRequestListener() {
       appendUsageLog(message.entry || {}).catch(() => { });
       sendResponse({ success: true });
       return false;
+    }
+
+    if (message.type === 'SILENT_ACCELERATE') {
+      if (!coreFeaturesStarted) {
+        sendResponse({ success: false, error: '核心功能未启用' });
+        return false;
+      }
+      const url = typeof message.url === 'string' ? message.url : '';
+      const tabId = sender.tab ? sender.tab.id : undefined;
+      if (tabId === undefined) {
+        sendResponse({ success: false, error: '无法获取标签页' });
+        return false;
+      }
+      let valid = false;
+      try {
+        valid = LINK_PATTERNS.isGitHubHostname(new URL(url).hostname) && LINK_PATTERNS.isGitHubDownloadUrl(url);
+      } catch (e) {
+        valid = false;
+      }
+      if (!valid) {
+        sendResponse({ success: false, error: '不支持的链接' });
+        return false;
+      }
+      (async () => {
+        const transformedUrl = transformUrl(url);
+        if (!transformedUrl) throw new Error('链接转换失败');
+        const cache = await browser.storage.local.get(CONFIG.CACHE_KEY);
+        const cachedNode = cache[CONFIG.CACHE_KEY] && cache[CONFIG.CACHE_KEY].node;
+        const proxyUrl = ((cachedNode && cachedNode.url) || CONFIG.FALLBACK_NODES[0]).replace(/\/$/, '');
+        const acceleratedUrl = `${proxyUrl}/${transformedUrl}`;
+        await browser.tabs.update(tabId, { url: acceleratedUrl });
+        stats.incrementJumpCount().catch(err => console.warn('[Stats] 计数失败:', err));
+        appendUsageLog({ type: 'silent', url, node: proxyUrl }).catch(() => { });
+        sendResponse({ success: true, url: acceleratedUrl });
+      })().catch(err => {
+        console.warn('[GitHub Accelerator] 静默加速失败:', err);
+        sendResponse({ success: false, error: err.message || '加速失败' });
+      });
+      return true;
     }
 
     if (message.type === 'INTERCEPT_DOWNLOAD') {

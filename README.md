@@ -35,6 +35,7 @@ GitHub Accelerator 是一款智能的浏览器扩展，专为解决中国大陆�
 - 🐵 **油猴脚本**：不装扩展也能用，Tampermonkey / Violentmonkey 版本见下文
 - 📢 **公告**：在 popup、下载拦截页、统计页展示官网公告，信息 / 警告 / 严重三级配色，支持关闭并本地记忆
 - 🔗 **官网联动**：在 hubp.org 页面只读共享本地节点测速结果与使用计数
+- ⚡ **静默模式**：不拦截下载点击，只在 GitHub 下载链接旁显示「⚡ 加速」标识，点击标识才走加速链接（与始终加速互斥）
 - 🎯 **节点测速**：支持手动节点测速，选择最快节点
 - 💾 **缓存机制**：2 小时缓存最优节点，避免重复测速
 - 🔧 **灵活配置**：支持全局加速偏好设置
@@ -68,20 +69,21 @@ GitHub Accelerator 是一款智能的浏览器扩展，专为解决中国大陆�
 
 不想安装扩展时，可以用 Tampermonkey / Violentmonkey 运行同名脚本，能力按扩展对齐：
 
-- **脚本文件**：[userscript/github-accelerator.user.js](userscript/github-accelerator.user.js)（v0.4.0）
+- **脚本文件**：[userscript/github-accelerator.user.js](userscript/github-accelerator.user.js)（v0.4.1）
 - **安装**：油猴管理面板 → 新建脚本 → 粘贴整份内容保存；首次运行先弹出隐私说明，同意后才启用；安装时允许 `@connect *`（节点测速会请求所有节点域名）
 - **首次隐私确认**：与扩展打开隐私页的行为一致，未同意前不拦截、不测速；可在脚本菜单「隐私设置」里重新开启
 - **注入式拦截**：点击下载链接时在页面内注入与扩展 intercept 页一致的拦截 UI（节点选择、原始/加速链接、复制、倒计时、始终加速、返回），不需要扩展的独立拦截页
+- **静默模式**：在面板或脚本菜单开启后，不拦截原始下载链接、不自动加速，只在 GitHub 下载链接旁显示「⚡ 加速」标识，点击标识才加速（与始终加速互斥）
 - **页面级 hook**：捕获阶段 `click` 拦截 + `unsafeWindow.HTMLAnchorElement.prototype.click` hook（`@sandbox raw`），`a.click()` 这类脚本触发下载也会先进入拦截流程（对齐扩展 `main-hooks.js` 的抗 IDM 逻辑）
 - **节点测速**：与扩展同一 `nodes.json` 源、并发测速、2 小时缓存；拉取云端 icon 做 SHA-256 校验，内容不一致的节点直接排除（对齐扩展 `testSingleNode`）
 - **匿名统计**：与扩展 `stats.js` 同一接口与 payload（`jumps/installs/browser/version/source/timestamp`），批量 5 次或每 5 分钟提交，受隐私同意控制；后端按 `source` 区分扩展与油猴来源
-- **浮标 + 面板**：右下角浮标点开 popup 风格面板，含节点测速、自定义节点、地理位置、缓存剩余、公告、始终加速
+- **浮标 + 面板**：右下角浮标点开 popup 风格面板，含节点测速、自定义节点、地理位置、缓存剩余、公告、始终加速、静默模式
 - **官网联动**：在 hubp.org 页面按 `{ __ghAccelSite: true }` 协议广播本地节点测速与计数，官网 2 小时内可直接复用（与扩展 content script 同一协议）
 - **配置隔离**：所有 DOM id / class / 全局变量都带 `ghx9f3a` 前缀，缓存、关闭的公告等只存在油猴本地存储
 - **差异**：没有右键菜单；公告关闭记忆与扩展各自独立；Violentmonkey 不支持 `@sandbox` 时 `a.click()` hook 会退化为普通 click 拦截
 - **规则同步**：链接规则与 `src/shared/link-patterns.js` 必须一致，改规则后跑 `node userscript/sync-check.mjs` 校验
 - **自动更新**：脚本带 `@updateURL` / `@downloadURL`（CDN `hubp.tbedu.top/userscript/`），从更新页安装后由 Tampermonkey / Violentmonkey 自动检查版本；「关于」页还提供「检测更新」按钮，主动比对远端 `@version`，CDN 不可用时回退 GitHub raw
-- **日志**：默认只输出一条 `[ghx9f3a] v0.4.0 loaded @ ...` 启动日志；脚本菜单「🐛 调试日志」开启后，F12 Console 会输出节点测速、拦截、位置、公告、统计上报、桥接等详细日志（统一前缀 `[ghx9f3a]`）
+- **日志**：默认只输出一条 `[ghx9f3a] v0.4.1 loaded @ ...` 启动日志；脚本菜单「🐛 调试日志」开启后，F12 Console 会输出节点测速、拦截、位置、公告、统计上报、桥接等详细日志（统一前缀 `[ghx9f3a]`）
 - **隐私**：只请求节点接口、测速图片、官网公告、加速链接与匿名统计；不收集浏览历史、不读取页面内容
 
 ## 🎯 使用指南
@@ -104,6 +106,12 @@ GitHub Accelerator 是一款智能的浏览器扩展，专为解决中国大陆�
 - 在 popup 页面或拦截页面勾选"始终使用加速链接"
 - 访问 GitHub 下载链接时自动跳转，不再显示选择页面
 
+#### 3. 静默模式
+
+- 在 popup 页面勾选"静默模式"（与始终加速互斥，开启一个会自动关掉另一个）
+- 点击原始下载链接不拦截、不自动加速，按浏览器原生行为处理
+- 在 GitHub 下载链接旁显示「⚡ 加速」标识，点击标识才用当前最优节点加速下载
+
 ### Popup 页面功能
 
 - **公告**：展示官网发布的最新公告，可关闭（关闭状态保存在本地；下载拦截页与统计页同样会展示）
@@ -114,6 +122,7 @@ GitHub Accelerator 是一款智能的浏览器扩展，专为解决中国大陆�
 - **地理位置**：显示用户所在地区和网络状态
 - **IP重测**：重新检测当前IP地址和地区
 - **始终加速开关**：快速启用/禁用自动加速
+- **静默模式开关**：不拦截原链接，只在下载链接旁显示「⚡ 加速」标识，点击才加速
 
 ### 右键菜单功能
 
@@ -152,7 +161,7 @@ GitHub Accelerator 是一款智能的浏览器扩展，专为解决中国大陆�
 
 ### 计划中的功能
 
-- [x] **油猴脚本版本**（v0.4.0，见 [userscript/](userscript/github-accelerator.user.js)）
+- [x] **油猴脚本版本**（v0.4.1，见 [userscript/](userscript/github-accelerator.user.js)）
   - 与扩展共用节点源与链接规则，页面级拦截，兼容 IDM
   - 无需安装扩展，跨浏览器支持
 - [x] 下载统计功能
