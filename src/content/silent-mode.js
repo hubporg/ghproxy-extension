@@ -6,8 +6,12 @@
 (function () {
   'use strict';
 
-  var patterns = window.__GHX_LINK_PATTERNS__;
+  // Firefox 内容脚本沙箱里 link-patterns 挂在 globalThis 上，window 上取不到；Chrome 两者等价
+  var patterns = (typeof globalThis !== 'undefined' && globalThis.__GHX_LINK_PATTERNS__) || window.__GHX_LINK_PATTERNS__;
   if (!patterns) return;
+
+  // Firefox 原生提供 Promise 风格的 browser；Chrome 只有 chrome
+  var api = (typeof browser !== 'undefined' && browser && browser.storage) ? browser : chrome;
 
   var BADGE_ATTR = 'data-ghx-silent-badge';
   var active = false;
@@ -62,7 +66,7 @@
       badge.style.cursor = 'progress';
       badge.textContent = '加速中…';
 
-      chrome.runtime.sendMessage({ type: 'SILENT_ACCELERATE', url: linkUrl })
+      api.runtime.sendMessage({ type: 'SILENT_ACCELERATE', url: linkUrl })
         .then(function (res) {
           if (!res || !res.success) throw new Error((res && res.error) || '加速失败');
         })
@@ -140,7 +144,7 @@
 
   function refresh() {
     try {
-      chrome.storage.local.get(['privacy_accepted', 'gh_accelerator_silent_mode'])
+      api.storage.local.get(['privacy_accepted', 'gh_accelerator_silent_mode'])
         .then(function (res) {
           var should = !!(res && res.privacy_accepted === true && res.gh_accelerator_silent_mode === true);
           if (should) start(); else stop();
@@ -152,7 +156,7 @@
   }
 
   try {
-    chrome.storage.onChanged.addListener(function (changes, area) {
+    api.storage.onChanged.addListener(function (changes, area) {
       if (area !== 'local') return;
       if (changes.privacy_accepted || changes.gh_accelerator_silent_mode) refresh();
     });

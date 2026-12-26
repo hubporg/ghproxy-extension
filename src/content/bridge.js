@@ -9,7 +9,10 @@
   'use strict';
 
   // 模式来自 shared/link-patterns.js（manifest 中本文件前置加载），与 background 单一来源
-  var patterns = window.__GHX_LINK_PATTERNS__;
+  // Firefox 内容脚本沙箱里 link-patterns 挂在 globalThis 上，window 上取不到；Chrome 两者等价
+  var patterns = (typeof globalThis !== 'undefined' && globalThis.__GHX_LINK_PATTERNS__) || window.__GHX_LINK_PATTERNS__;
+  // Firefox 原生提供 Promise 风格的 browser；Chrome 只有 chrome
+  var api = (typeof browser !== 'undefined' && browser && browser.storage) ? browser : chrome;
 
   function isValidInterceptUrl(url) {
     if (typeof url !== 'string' || url.length > 2048) return false;
@@ -26,7 +29,7 @@
   }
 
   function reloadStateAndArm() {
-    chrome.runtime.sendMessage({ type: 'GET_INTERCEPT_STATE' })
+    api.runtime.sendMessage({ type: 'GET_INTERCEPT_STATE' })
       .then(function (res) {
         postToMain('arm', !!(res && res.active));
       })
@@ -45,7 +48,7 @@
       if (!isValidInterceptUrl(url)) return;
     } catch (e) { return; }
 
-    chrome.runtime.sendMessage({ type: 'INTERCEPT_DOWNLOAD', url: url })
+    api.runtime.sendMessage({ type: 'INTERCEPT_DOWNLOAD', url: url })
       .then(function (res) {
         if (!res) return;
         postToMain(res.action === 'replay' ? 'replay' : 'done', url);
@@ -54,7 +57,7 @@
   });
 
   // 隐私状态变化时同步 arm 状态
-  chrome.storage.onChanged.addListener(function (changes, area) {
+  api.storage.onChanged.addListener(function (changes, area) {
     if (area !== 'local') return;
     if (changes.privacy_accepted) {
       reloadStateAndArm();

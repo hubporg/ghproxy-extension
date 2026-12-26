@@ -5,7 +5,7 @@
 //
 // 使用场景：
 //   - background.js：顶部 import（ESM SW / Firefox classic background），读 globalThis
-//   - content/bridge.js（ISOLATED world）：manifest 中在本文件前置本脚本，读 window
+//   - content/bridge.js / content/silent-mode.js（ISOLATED world）：manifest 中在本文件前置本脚本，优先读 globalThis（Chrome 下与 window 等价）
 //
 // 注意：content/main-hooks.js 运行在 MAIN world，页面脚本可篡改全局属性，
 // 因此必须保持内联自包含（见其文件头注释），不得引用本模块。
